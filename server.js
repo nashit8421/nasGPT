@@ -70,7 +70,7 @@ app.post('/api/chat', async (req, res) => {
     console.log('Starting GPT stream with', trimmed.length, 'messages');
     const stream = await openai.chat.completions.create({
       model: 'gpt-5.2',
-      max_tokens: 4096,
+      max_completion_tokens: 4096,
       messages: [
         { role: 'system', content: systemPrompt || DEFAULT_SYSTEM_PROMPT },
         ...trimmed,
