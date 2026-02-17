@@ -39,6 +39,7 @@ app.post('/api/transcribe', upload.single('audio'), async (req, res) => {
     const transcription = await openai.audio.transcriptions.create({
       file: fs.createReadStream(renamed),
       model: 'gpt-4o-transcribe',
+      language: 'en',
     });
 
     fs.unlink(renamed, () => {});
