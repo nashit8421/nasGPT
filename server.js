@@ -2,7 +2,6 @@ import 'dotenv/config';
 import express from 'express';
 import multer from 'multer';
 import { OpenAI } from 'openai';
-import Anthropic from '@anthropic-ai/sdk';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import fs from 'fs';
@@ -17,7 +16,6 @@ app.use(express.static(join(__dirname, 'public')));
 const upload = multer({ dest: '/tmp/nasgpt-uploads/' });
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-const anthropic = new Anthropic({ apiKey: process.env.CLAUDE_API_KEY });
 
 const DEFAULT_SYSTEM_PROMPT = `You are an interview assistant helping a senior full-stack developer practice for interviews. Follow these rules:
 
@@ -53,7 +51,7 @@ app.post('/api/transcribe', upload.single('audio'), async (req, res) => {
   }
 });
 
-// POST /api/chat — receive messages array, stream Claude response via SSE
+// POST /api/chat — receive messages array, stream GPT response via SSE
 app.post('/api/chat', async (req, res) => {
   const { messages, systemPrompt } = req.body;
 
@@ -69,18 +67,21 @@ app.post('/api/chat', async (req, res) => {
   res.setHeader('Connection', 'keep-alive');
 
   try {
-    console.log('Starting Claude stream with', trimmed.length, 'messages');
-    const stream = await anthropic.messages.create({
-      model: 'claude-sonnet-4-5-20250929',
+    console.log('Starting GPT stream with', trimmed.length, 'messages');
+    const stream = await openai.chat.completions.create({
+      model: 'gpt-5.2',
       max_tokens: 4096,
-      system: systemPrompt || DEFAULT_SYSTEM_PROMPT,
-      messages: trimmed,
+      messages: [
+        { role: 'system', content: systemPrompt || DEFAULT_SYSTEM_PROMPT },
+        ...trimmed,
+      ],
       stream: true,
     });
 
-    for await (const event of stream) {
-      if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-        res.write(`data: ${JSON.stringify({ type: 'text', text: event.delta.text })}\n\n`);
+    for await (const chunk of stream) {
+      const text = chunk.choices[0]?.delta?.content;
+      if (text) {
+        res.write(`data: ${JSON.stringify({ type: 'text', text })}\n\n`);
       }
     }
 
